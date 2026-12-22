@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nine Windows</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A solitaire of glass and light. Three keepers, nine sleeping windows, one flooded cathedral.">
+<meta name="theme-color" content="#070a14">
+<meta property="og:title" content="Nine Windows"><meta property="og:description" content="A solitaire of glass and light."><meta property="og:image" content="assets/share.jpg">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="table" hidden></div>
+<div id="caption" aria-hidden="true"></div>
+<main id="screen"><section class="title"><h1>Nine Windows</h1><p id="loading" role="status">Filling the nave…</p><div class="bar"><i id="bar"></i></div></section></main>
+<div id="coach" role="status" hidden></div>
+<div id="toast" role="status"></div>
+<div id="live" aria-live="polite" class="sr"></div>
+<dialog id="dialog" aria-labelledby="dt"></dialog>
+<div id="sideways"><h2>Turn your phone upright</h2><p>The windows are tall. They need the height.</p></div>
+<noscript>Nine Windows needs JavaScript.</noscript>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
