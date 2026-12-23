@@ -52,7 +52,7 @@ export class Stage {
     this.scene = new T.Scene(); this.room = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, 10, 8000);
     this.geo = new T.PlaneGeometry(1, 1); this.panes = new Map(); this.wins = new Map(); this.boxes = []; this.time = 0; this.quality = 1; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.lightNow = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; this.lightWant = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; this.candles = [0, 0, 0, 0, 0, 0]; this.candleWant = [0, 0, 0, 0, 0, 0];
-    this.px = 0; this.py = 0; this.shake = 0; this.last = 0; this.slow = 0; this.jobs = new Set();
+    this.px = 0; this.py = 0; this.shake = 0; this.last = 0; this.avg = .0167; this.jobs = new Set();
   }
   mat(kind, uniforms, add) {
     const o = {}; for (const [k, v] of Object.entries(uniforms)) o[k] = { value: v };
@@ -179,7 +179,11 @@ export class Stage {
   frame(now) {
     const raw = (now - (this.last || now)) / 1000; this.last = now; const dt = Math.min(raw, .05); this.time += dt; const t = this.time;
     // Drop resolution on devices that can't keep up.
-    if (raw < .3 && t > 3) { this.avg = mix(this.avg || .016, raw, .05); if (this.avg > .0225 && this.quality > .5 && t - (this.cut || 0) > 1.5) { this.quality *= .84; this.cut = t; this.avg = .018; this.resize(this.w, this.h); } }
+    // Browsers slow down covered or unfocused tabs, so only trust timings from a focused one, and win sharpness back later.
+    if (!document.hasFocus() || raw > .12 || t < 3) { this.avg = .0167; this.since = t; } else {
+      this.avg = mix(this.avg, raw, .03); const held = t - (this.since || 0), step = q => { this.quality = q; this.since = t; this.avg = .0167; this.resize(this.w, this.h); };
+      if (held > 2.5 && this.avg > .0235 && this.quality > .5) step(this.quality * .84); else if (held > 20 && this.avg < .0175 && this.quality < 1 && !this.raised) { this.raised = true; step(Math.min(1, this.quality / .84)); }
+    }
     for (const j of [...this.jobs]) if (j()) this.jobs.delete(j);
     const u = this.nave.material.uniforms; u.t.value = t; u.fade.value = Math.min(1, u.fade.value + dt * .9);
     const ln = this.lightNow, k = 1 - Math.exp(-dt * 1.8); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) ln[i][j] += (this.lightWant[i][j] - ln[i][j]) * k; u.cl.value.set(...ln[0]); u.cc.value.set(...ln[1]); u.cr.value.set(...ln[2]);

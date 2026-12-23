@@ -1,1 +1,1 @@
-{"name":"nine-windows","version":"1.0.1","private":true,"type":"module","scripts":{"test":"node --test","start":"npx --yes serve ."}}
+{"name":"nine-windows","version":"1.0.2","private":true,"type":"module","scripts":{"test":"node --test","start":"npx --yes serve ."}}
