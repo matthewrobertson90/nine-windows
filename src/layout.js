@@ -17,7 +17,7 @@ export function layout(w, h, stage) {
     const side = (w - rw) / 2, fw = Math.min(sw * .84, (side - 50) / 5.5, 66), fx = w / 2 + rw / 2 + 22, fy = L.rows[2].y + (sw - fw) * .75; L.font = Array.from({ length: 5 }, (_, i) => ({ x: fx + fw / 2 + i * (fw + 5), y: fy, w: fw })); L.fontLabel = [fx, fy - fw * .75 - 44, fw * 5 + 20]; L.fontBox = { x: fx + fw * 2.5 + 10, y: fy, w: fw * 5 + 34, h: fw * 1.5 + 12 };
     const ow = hw * .66, oy = h - 14 - ow * .75; for (const s of [1, -1]) { const cx = w / 2 + s * (w * .5 - Math.min(w * .14, 200)); L.hands[s > 0 ? 1 : 2] = { x: cx, y: oy, w: ow, max: Math.min(w * .24, 350), plate: [cx - 105, oy - ow * .75 - 38, 210] }; }
     L.hands[0] = { x: w / 2, y: ht + hw * .75, w: hw, max: w * .42, plate: [w / 2 - 480 > 8 ? w / 2 - 480 : 8, act + 9, 210], end: true }; L.act = act; L.wide = true; L.toast = 8;
-    const lx = side - lw - 40; if (lx > 215) L.side = { l: [14, top, Math.min(lx, 330)], r: [fx - 8, top, Math.min(side - 36, 350)] };
+    const lx = side - lw - 40; if (lx > 215) L.side = { l: [14, top, Math.min(lx - 14, 330)], r: [fx - 8, top, Math.min(side - 36, 350)] };
   }
   return L;
 }

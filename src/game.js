@@ -290,7 +290,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) snd.c
     const [sd] = await Promise.all([fetch('assets/seeds.json').then(r => r.json()), document.fonts.load('700 100px "Grenze Gotisch"'), stage.load('assets/', p => { $('#bar').style.width = p * 100 + '%'; })]); seeds = sd; buildTable(); stage.resize(innerWidth, innerHeight);
     // Resuming a save from an older card list would mix up card numbers, so check it still replays.
     if (store.game) try { moves(store.game.S); if (store.game.S.v !== 1) throw 0; } catch { store.game = null; }
-    home(); let prev = 0; const loop = now => { requestAnimationFrame(loop); if (document.hidden) return; const r = stage.rush || 1; stage.frame(now); if (r > 1) for (let i = 1; i < r; i++) { stage.time += .016; for (const j of [...stage.jobs]) if (j()) stage.jobs.delete(j); } prev = now; }; requestAnimationFrame(loop);
+    stage.warm(); home(); let prev = 0; const loop = now => { requestAnimationFrame(loop); if (document.hidden) return; const r = stage.rush || 1; stage.frame(now); if (r > 1) for (let i = 1; i < r; i++) { stage.time += .016; for (const j of [...stage.jobs]) if (j()) stage.jobs.delete(j); } prev = now; }; requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('#loading').textContent = /WebGL|context/i.test(e.message) ? 'This browser can’t show 3D graphics. Try turning on hardware acceleration, or use another browser.' : 'The nave didn’t load. Check your connection and reload the page.'; }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

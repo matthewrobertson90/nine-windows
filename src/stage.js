@@ -26,8 +26,8 @@ const FRAG = {
   float body=smoothstep(.7,-.7,d),ln=smoothstep(1.5,.3,abs(d+1.2)),gl=exp(-max(0.,-d)*.13)*pulse;
   gl_FragColor=vec4(mix(vec3(.018,.024,.045),col,clamp(ln*line+gl*.55,0.,1.)),op*body*clamp(fill+ln*line+gl*.5,0.,1.));}`,
   glow: 'precision mediump float;varying vec2 u;uniform vec3 col;uniform float op;void main(){float d=length(u-.5)*2.;float g=pow(max(0.,1.-d),2.2);gl_FragColor=vec4(col*g*op,1.);}',
-  ray: `precision mediump float;varying vec2 u;uniform vec3 col;uniform float op,t,seed;${NOISE}
-  void main(){float x=u.x*2.-1.,s=ns(vec2(x*5.+seed*9.,t*.07+seed))*.6+ns(vec2(x*13.+seed*5.,t*.05))*.4;float a=(1.-smoothstep(.35,1.,abs(x)))*smoothstep(0.,.75,u.y)*pow(u.y,.6)*(.35+s*.9);a*=smoothstep(1.,.93,u.y);gl_FragColor=vec4(col*a*op,1.);}`,
+  ray: `precision mediump float;varying vec2 u;uniform vec3 col;uniform float op,t,seed;
+  void main(){float x=u.x*2.-1.,s=.5+.3*sin(x*9.+seed*31.+t*.21)+.2*sin(x*23.-seed*17.-t*.13);float a=(1.-smoothstep(.35,1.,abs(x)))*smoothstep(0.,.75,u.y)*pow(u.y,.6)*(.35+s*.9);a*=smoothstep(1.,.93,u.y);gl_FragColor=vec4(col*a*op,1.);}`,
   flame: `precision mediump float;varying vec2 u;uniform float op,t,seed;${NOISE}
   void main(){vec2 p=(u-vec2(.5,.36))*vec2(2.,1.7);p.x+=(ns(vec2(t*3.+seed*7.,p.y*2.))-.5)*.35*max(0.,p.y+.1);float w=.2*(1.-smoothstep(-.15,.75,p.y));float f=smoothstep(w,w*.2,abs(p.x))*smoothstep(-.22,-.1,p.y)*smoothstep(.8,.3,p.y);
   float g=pow(max(0.,1.-length(p*vec2(1.,.8))),3.);vec3 k=mix(vec3(1.,.42,.08),vec3(1.,.95,.72),f*smoothstep(.6,-.05,p.y))*f*1.3+vec3(1.,.5,.16)*g*.75;gl_FragColor=vec4(k*op*(.9+.1*ns(vec2(t*8.,seed))),1.);}`,
@@ -38,6 +38,7 @@ const FRAG = {
   float lit=0.,near=1.;for(int i=0;i<6;i++){lit+=cand[i];vec2 a=(v-cp[i])*vec2(1.,.6),b=(v-vec2(cp[i].x,2.*water-cp[i].y))*vec2(1.,.4);float q=min(length(a),length(b));near=min(near,mix(smoothstep(.02,.055,q),1.,cand[i]));}
   vec3 k=m*vec3(.92,1.,1.16)*1.25+l.r*cl+l.g*cc+l.b*cr+x*near*lit*.27*(.94+.06*sin(t*7.+sin(t*3.1)));
   k=1.-exp(-k*1.25);float vg=smoothstep(1.25,.35,length((u-vec2(.5,.6))*vec2(1.,.85)));gl_FragColor=vec4(k*mix(.55,1.,vg)*fade,1.);}`,
+  blit: `precision mediump float;varying vec2 u;uniform sampler2D map;void main(){gl_FragColor=vec4(texture2D(map,u).rgb+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.,1.);}`,
   dots: 'precision mediump float;varying vec4 c;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c.rgb*pow(max(0.,1.-d),1.8)*c.a,1.);}',
 };
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -46,9 +47,9 @@ const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 2
 
 export class Stage {
   constructor(canvas) {
-    this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.r.setClearColor(0x05070d, 1); this.r.sortObjects = true;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, 10, 8000);
+    this.scene = new T.Scene(); this.room = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 1, 10, 8000);
     this.geo = new T.PlaneGeometry(1, 1); this.panes = new Map(); this.wins = new Map(); this.boxes = []; this.time = 0; this.quality = 1; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.lightNow = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; this.lightWant = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; this.candles = [0, 0, 0, 0, 0, 0]; this.candleWant = [0, 0, 0, 0, 0, 0];
     this.px = 0; this.py = 0; this.shake = 0; this.last = 0; this.slow = 0; this.jobs = new Set();
@@ -57,7 +58,7 @@ export class Stage {
     const o = {}; for (const [k, v] of Object.entries(uniforms)) o[k] = { value: v };
     return new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG[kind], uniforms: o, transparent: true, depthTest: false, depthWrite: false, side: kind === 'card' ? T.DoubleSide : T.FrontSide, blending: add ? T.AdditiveBlending : T.NormalBlending });
   }
-  mesh(m, order) { const o = new T.Mesh(this.geo, m); o.renderOrder = order; this.scene.add(o); return o; }
+  mesh(m, order) { const o = new T.Mesh(this.geo, m); o.renderOrder = order; (order < 0 ? this.room : this.scene).add(o); return o; }
   async load(base, onStep) {
     const tl = new T.TextureLoader(); let n = 0; const names = Object.keys(WINDOWS), total = names.length + 8 + 6;
     const tex = async p => { const t = await tl.loadAsync(base + p); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; onStep?.(++n / total); return t; };
@@ -101,6 +102,9 @@ export class Stage {
     this.nave.material.transparent = false; this.rays = Array.from({ length: 9 }, (_, i) => { const m = this.mesh(this.mat('ray', { col: new T.Vector3(1, 1, 1), op: 0, t: 0, seed: i * .37 }, true), -20); m.visible = false; return m; });
     this.halos = Array.from({ length: 9 }, () => { const m = this.mesh(this.mat('glow', { col: new T.Vector3(1, 1, 1), op: 0 }, true), -30); m.visible = false; return m; });
     this.flames = this.candles.map((_, i) => { const m = this.mesh(this.mat('flame', { op: 0, t: 0, seed: i * 1.7 }, true), -10); m.visible = false; return m; });
+    // The room is soft and slow to draw, so it goes to a small buffer that the sharp glass is laid over.
+    this.rt = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+    this.blit = this.mesh(this.mat('blit', { map: this.rt.texture }), 0); this.blit.renderOrder = -200; this.blit.material.transparent = false;
     // Dark leaded panes that wait in the wall until a woken window takes their place.
     const c = document.createElement('canvas'); c.width = 160; c.height = 320; const g2 = c.getContext('2d'); g2.beginPath(); g2.moveTo(1, 319); g2.lineTo(1, 138); g2.arc(159, 138, 158, Math.PI, Math.PI * 4 / 3); g2.arc(1, 138, 158, -Math.PI / 3, 0); g2.lineTo(159, 319); g2.closePath(); g2.clip();
     for (let y = -1; y < 13; y++) for (let x = -1; x < 6; x++) { const X = x * 32 + (y & 1) * 16, Y = y * 27, v = 90 + ((x * 7 + y * 13) % 5) * 16; g2.fillStyle = `rgb(${v * .7},${v * .85},${v * 1.25})`; g2.beginPath(); g2.moveTo(X, Y - 27); g2.lineTo(X + 16, Y); g2.lineTo(X, Y + 27); g2.lineTo(X - 16, Y); g2.fill(); g2.lineWidth = 3; g2.strokeStyle = '#06070c'; g2.stroke(); } g2.lineWidth = 10; g2.strokeStyle = '#090b12'; g2.stroke();
@@ -112,7 +116,7 @@ export class Stage {
     this.dots = new T.Points(g, new T.ShaderMaterial({ vertexShader: 'attribute vec4 color4;attribute float siz;varying vec4 c;uniform float dpr;void main(){c=color4;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=siz*dpr;}', fragmentShader: FRAG.dots, uniforms: { dpr: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending })); this.dots.frustumCulled = false; this.dots.renderOrder = 900; this.scene.add(this.dots);
   }
   resize(w, h) {
-    this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.camZ = h / 2 / Math.tan(Math.PI / 12); this.cam.position.set(0, 0, this.camZ); this.cam.updateProjectionMatrix();
+    this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.quality); const rs = Math.min(1, 1100 / Math.max(w, h)) * Math.max(.6, this.quality); this.rt.setSize(Math.round(w * rs), Math.round(h * rs)); this.blit.scale.set(w, h, 1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.camZ = h / 2 / Math.tan(Math.PI / 12); this.cam.position.set(0, 0, this.camZ); this.cam.updateProjectionMatrix();
     this.dots.material.uniforms.dpr.value = this.r.getPixelRatio();
     const v = this.view = w / h < .85 ? 'portrait' : 'landscape', M = this.map[v], ar = M.aspect, u = this.nave.material.uniforms;
     // Cover the screen, anchored to the top so the windows are always in view.
@@ -175,7 +179,7 @@ export class Stage {
   frame(now) {
     const raw = (now - (this.last || now)) / 1000; this.last = now; const dt = Math.min(raw, .05); this.time += dt; const t = this.time;
     // Drop resolution on devices that can't keep up.
-    if (raw > .034 && raw < .3 && t > 4) { if (++this.slow > 90 && this.quality > .55) { this.quality *= .8; this.slow = 0; this.resize(this.w, this.h); } } else this.slow = Math.max(0, this.slow - .5);
+    if (raw < .3 && t > 3) { this.avg = mix(this.avg || .016, raw, .05); if (this.avg > .0225 && this.quality > .5 && t - (this.cut || 0) > 1.5) { this.quality *= .84; this.cut = t; this.avg = .018; this.resize(this.w, this.h); } }
     for (const j of [...this.jobs]) if (j()) this.jobs.delete(j);
     const u = this.nave.material.uniforms; u.t.value = t; u.fade.value = Math.min(1, u.fade.value + dt * .9);
     const ln = this.lightNow, k = 1 - Math.exp(-dt * 1.8); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) ln[i][j] += (this.lightWant[i][j] - ln[i][j]) * k; u.cl.value.set(...ln[0]); u.cc.value.set(...ln[1]); u.cr.value.set(...ln[2]);
@@ -205,7 +209,12 @@ export class Stage {
     }
     const at = this.dots.geometry.attributes; at.position.needsUpdate = at.color4.needsUpdate = at.siz.needsUpdate = true;
     this.shake *= Math.exp(-dt * 6); this.cam.position.set(Math.sin(t * 61) * this.shake, Math.cos(t * 53) * this.shake, this.camZ);
-    this.r.render(this.scene, this.cam);
+    this.r.setRenderTarget(this.rt); this.r.render(this.room, this.cam); this.r.setRenderTarget(null); this.r.render(this.scene, this.cam);
+  }
+  // Upload art and card faces a little at a time, so nothing stalls when a window first wakes.
+  warm() {
+    const q = [...Object.values(this.winTex).map(t => () => this.r.initTexture(t)), () => this.r.compile(this.scene, this.cam), ...CARDS.map(c => () => this.r.initTexture(this.face(c.id)))];
+    for (const p of [this.pane(0)]) p.op = 0; const go = () => { const s = performance.now(); while (q.length && performance.now() - s < 5) q.shift()(); if (q.length) setTimeout(go, 24); }; go();
   }
   colorOf(id) { const c = CARDS[id]; return c.kind === 'num' ? rgb(HEX[c.c[0]]).map(v => Math.min(1, v * 1.2 + .1)) : [1, .9, .65]; }
 }
